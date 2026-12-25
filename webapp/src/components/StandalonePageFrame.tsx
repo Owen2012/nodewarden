@@ -26,7 +26,7 @@ export default function StandalonePageFrame(props: StandalonePageFrameProps) {
         </div>
         {props.children}
       </div>
-
+        {/*
       <div className="standalone-footer">
         <a href="https://github.com/shuaiplus/NodeWarden" target="_blank" rel="noreferrer">NodeWarden Repository</a>
         <span> | </span>
@@ -41,6 +41,7 @@ export default function StandalonePageFrame(props: StandalonePageFrameProps) {
           v{APP_VERSION}
         </a>
       </div>
+      */}
     </div>
   );
 }
