@@ -1,9 +1,10 @@
 name: "Extra Security Scan"
+# 只对main分支进行额外安全扫描
 
 on:
   push:
     branches:
-      - "**"
+      - "main"
 
 permissions:
   contents: read
