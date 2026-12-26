@@ -1,6 +1,6 @@
 [
   {"type":0,"domains":["youtube.com","google.com","gmail.com"],"excluded":false},
-  {"type":1,"domains":["apple.com","icloud.com"],"excluded":false},
+  {"type":1,"domains":["apple.com","icloud.com","appstore.com","apple.news","itunes.com"],"excluded":false},
   {"type":6,"domains":["mymerrill.com","ml.com","merrilledge.com"],"excluded":false},
   {"type":10,"domains":["bing.com","hotmail.com","live.com","microsoft.com","msn.com","passport.net","windows.com","microsoftonline.com","office.com","office365.com","microsoftstore.com","xbox.com","azure.com","windowsazure.com","cloud.microsoft"],"excluded":false},
   {"type":14,"domains":["paypal.com","paypal-search.com"],"excluded":false},
