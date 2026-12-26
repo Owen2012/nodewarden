@@ -11,7 +11,7 @@ interface StandalonePageFrameProps {
 export default function StandalonePageFrame(props: StandalonePageFrameProps) {
   return (
     <div className="standalone-shell">
-        {/*
+        {/* 登录页卡片上的logo区
       <div className="standalone-brand standalone-brand-outside">
         <img src="/nodewarden-logo.svg" alt="NodeWarden logo" className="standalone-brand-logo" />
         <div>
