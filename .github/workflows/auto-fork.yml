@@ -25,9 +25,10 @@ env:
 on:
   # 定时触发：cron 表达式
   # '0 7 * * 1,4' 表示每周一、周四的 07:00（UTC 时间）
+  # '0 4 * * 1' 表示每周一的 北京时间12点
   # 格式：分 时 日 月 星期
   schedule:
-    - cron: '0 7 * * 1,4'
+    - cron: '0 4 * * 1'
 
   # 手动触发：在 Actions 页面会出现一个 "Run workflow" 按钮
   workflow_dispatch:
@@ -118,3 +119,15 @@ jobs:
                 "text": "${{ env.FEISHU_MESSAGE_TEXT }}"
               }
             }'
+      # ------------------------------------------------------
+      # 步骤 5：保活
+      # 如果本次没有任何新提交，就创建一个空提交并推送，
+      # 让仓库保持活动，避免 60 天无活动导致定时工作流被暂停
+      # ------------------------------------------------------
+      - name: Keepalive commit
+        if: steps.sync.outputs.has_new_commits == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "keepalive"
+          git push
