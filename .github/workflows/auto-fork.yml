@@ -4,10 +4,26 @@
 name: 'auto-fork'
 
 # ============================================================
+# 全局环境变量：直接在这里定义所有参数，改值只需要改这个文件
+# 在后续步骤里通过 ${{ env.变量名 }} 引用
+# ============================================================
+env:
+  # 你 Fork 里要同步的分支名
+  TARGET_SYNC_BRANCH: main
+  # 上游仓库的分支名
+  UPSTREAM_SYNC_BRANCH: main
+  # 上游仓库地址，格式为 owner/repo，不要带 https://github.com/ 前缀
+  UPSTREAM_SYNC_REPO: shuaiplus/nodewarden
+  # 飞书机器人 Webhook 地址，换成你自己的真实地址
+  FEISHU_WEBHOOK_URL: https://open.feishu.cn/open-apis/bot/v2/hook/2e635179-37f2-40a0-ade1-c55df66febd9
+  # 飞书消息正文，可以自定义
+  FEISHU_MESSAGE_TEXT: 仓库自动fork：myWarden
+
+# ============================================================
 # 触发条件：什么时候运行这个工作流
 # ============================================================
 on:
-  # 定时触发：使用 cron 表达式
+  # 定时触发：cron 表达式
   # '0 7 * * 1,4' 表示每周一、周四的 07:00（UTC 时间）
   # 格式：分 时 日 月 星期
   schedule:
@@ -15,7 +31,6 @@ on:
 
   # 手动触发：在 Actions 页面会出现一个 "Run workflow" 按钮
   workflow_dispatch:
-    # 手动触发时可以填写的输入参数
     inputs:
       sync_test_mode:
         description: 'Fork Sync Test Mode'  # 显示在手动触发弹窗里的说明
@@ -27,43 +42,62 @@ on:
 # ============================================================
 jobs:
   sync_latest_from_upstream:
+    # 运行环境：使用 GitHub 提供的最新版 Ubuntu 虚拟机
     runs-on: ubuntu-latest
+    # 任务名称：显示在 Actions 页面
     name: Sync latest commits from upstream repo
 
+    # ========================================================
+    # 步骤列表：按顺序执行
+    # ========================================================
     steps:
       # ------------------------------------------------------
       # 步骤 1：检出你自己的 Fork 仓库
+      # 这是官方 README 标记的 REQUIRED 步骤，必须执行
       # ------------------------------------------------------
       - name: Checkout target repo
         uses: actions/checkout@v3
         with:
-          ref: ${{ vars.TARGET_SYNC_BRANCH }}
+          # 指定要检出的分支，值来自顶部 env 里的 TARGET_SYNC_BRANCH
+          ref: ${{ env.TARGET_SYNC_BRANCH }}
+          # 不保留默认的认证凭据，避免后续步骤意外使用错误的 token
           persist-credentials: false
 
       # ------------------------------------------------------
       # 步骤 2：执行同步动作（核心步骤）
+      # 这是官方 README 标记的 REQUIRED 步骤，必须执行
       # ------------------------------------------------------
       - name: Sync upstream changes
-        id: sync
+        id: sync   # 给这个步骤一个 id，后面用 steps.sync.outputs 引用它的输出
         uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.1
         with:
-          target_sync_branch: ${{ vars.TARGET_SYNC_BRANCH }}
+          # 你 Fork 里要更新的分支名
+          target_sync_branch: ${{ env.TARGET_SYNC_BRANCH }}
+          # 推送到你 Fork 的认证令牌
+          # 官方 README 强调：必须原样写成 ${{ secrets.GITHUB_TOKEN }}
           target_repo_token: ${{ secrets.GITHUB_TOKEN }}
-          upstream_sync_branch: ${{ vars.UPSTREAM_SYNC_BRANCH }}
-          upstream_sync_repo: ${{ vars.UPSTREAM_SYNC_REPO }}
+          # 上游仓库的分支名
+          upstream_sync_branch: ${{ env.UPSTREAM_SYNC_BRANCH }}
+          # 上游仓库地址，格式为 owner/repo
+          upstream_sync_repo: ${{ env.UPSTREAM_SYNC_REPO }}
+          # 测试模式：手动触发时勾选 sync_test_mode 即为 true，只检查不推送
           test_mode: ${{ inputs.sync_test_mode }}
 
       # ------------------------------------------------------
       # 步骤 3：根据同步结果输出提示信息
+      # 下面三个步骤只是打印日志，方便在 Actions 页面确认结果
       # ------------------------------------------------------
+      # 如果上游有新提交（has_new_commits 为 true），打印这行
       - name: New commits found
         if: steps.sync.outputs.has_new_commits == 'true'
         run: echo "New commits were found to sync."
 
+      # 如果上游没有新提交（has_new_commits 为 false），打印这行
       - name: No new commits
         if: steps.sync.outputs.has_new_commits == 'false'
         run: echo "There were no new commits."
 
+      # 无论结果如何，都打印 has_new_commits 的实际值，方便排查
       - name: Show value of 'has_new_commits'
         run: echo ${{ steps.sync.outputs.has_new_commits }}
 
@@ -74,11 +108,13 @@ jobs:
       - name: Notify Feishu webhook if new commits found
         if: steps.sync.outputs.has_new_commits == 'true'
         run: |
-          curl -sS -X POST "${{ vars.FEISHU_WEBHOOK_URL }}" \
+          # 向飞书机器人 Webhook 发送 POST 请求
+          # -sS 静默但保留错误输出；-X POST 指定请求方法
+          curl -sS -X POST "${{ env.FEISHU_WEBHOOK_URL }}" \
             -H "Content-Type: application/json" \
             -d '{
               "msg_type": "text",
               "content": {
-                "text": "${{ vars.FEISHU_MESSAGE_TEXT }}"
+                "text": "${{ env.FEISHU_MESSAGE_TEXT }}"
               }
             }'
