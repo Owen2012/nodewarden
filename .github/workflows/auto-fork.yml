@@ -1,0 +1,84 @@
+# ============================================================
+# 工作流名称：显示在 GitHub Actions 页面上的名字
+# ============================================================
+name: 'auto-fork'
+
+# ============================================================
+# 触发条件：什么时候运行这个工作流
+# ============================================================
+on:
+  # 定时触发：使用 cron 表达式
+  # '0 7 * * 1,4' 表示每周一、周四的 07:00（UTC 时间）
+  # 格式：分 时 日 月 星期
+  schedule:
+    - cron: '0 7 * * 1,4'
+
+  # 手动触发：在 Actions 页面会出现一个 "Run workflow" 按钮
+  workflow_dispatch:
+    # 手动触发时可以填写的输入参数
+    inputs:
+      sync_test_mode:
+        description: 'Fork Sync Test Mode'  # 显示在手动触发弹窗里的说明
+        type: boolean                       # 布尔值：勾选/不勾选
+        default: false                      # 默认不勾选（即真实同步）
+
+# ============================================================
+# 任务定义：一个工作流可以包含一个或多个 job
+# ============================================================
+jobs:
+  sync_latest_from_upstream:
+    runs-on: ubuntu-latest
+    name: Sync latest commits from upstream repo
+
+    steps:
+      # ------------------------------------------------------
+      # 步骤 1：检出你自己的 Fork 仓库
+      # ------------------------------------------------------
+      - name: Checkout target repo
+        uses: actions/checkout@v3
+        with:
+          ref: ${{ vars.TARGET_SYNC_BRANCH }}
+          persist-credentials: false
+
+      # ------------------------------------------------------
+      # 步骤 2：执行同步动作（核心步骤）
+      # ------------------------------------------------------
+      - name: Sync upstream changes
+        id: sync
+        uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.1
+        with:
+          target_sync_branch: ${{ vars.TARGET_SYNC_BRANCH }}
+          target_repo_token: ${{ secrets.GITHUB_TOKEN }}
+          upstream_sync_branch: ${{ vars.UPSTREAM_SYNC_BRANCH }}
+          upstream_sync_repo: ${{ vars.UPSTREAM_SYNC_REPO }}
+          test_mode: ${{ inputs.sync_test_mode }}
+
+      # ------------------------------------------------------
+      # 步骤 3：根据同步结果输出提示信息
+      # ------------------------------------------------------
+      - name: New commits found
+        if: steps.sync.outputs.has_new_commits == 'true'
+        run: echo "New commits were found to sync."
+
+      - name: No new commits
+        if: steps.sync.outputs.has_new_commits == 'false'
+        run: echo "There were no new commits."
+
+      - name: Show value of 'has_new_commits'
+        run: echo ${{ steps.sync.outputs.has_new_commits }}
+
+      # ------------------------------------------------------
+      # 步骤 4：如果发现新提交，发送飞书 Webhook 通知
+      # 只在 has_new_commits 为 true 时执行
+      # ------------------------------------------------------
+      - name: Notify Feishu webhook if new commits found
+        if: steps.sync.outputs.has_new_commits == 'true'
+        run: |
+          curl -sS -X POST "${{ vars.FEISHU_WEBHOOK_URL }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "msg_type": "text",
+              "content": {
+                "text": "${{ vars.FEISHU_MESSAGE_TEXT }}"
+              }
+            }'
