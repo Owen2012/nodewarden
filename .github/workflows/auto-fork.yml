@@ -90,8 +90,8 @@ jobs:
       # ------------------------------------------------------
       # 如果上游有新提交（has_new_commits 为 true），打印这行
       - name: New commits found
-        if: steps.sync.outputs.has_new_commits == 'true'
-        run: echo "New commits were found to sync."
+        run: |
+          echo "has_new_commits=[${{ steps.sync.outputs.has_new_commits }}]"
 
       # 如果上游没有新提交（has_new_commits 为 false），打印这行
       - name: No new commits
