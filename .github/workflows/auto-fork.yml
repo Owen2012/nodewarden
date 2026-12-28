@@ -15,7 +15,7 @@ env:
   # 上游仓库地址，格式为 owner/repo，不要带 https://github.com/ 前缀
   UPSTREAM_SYNC_REPO: shuaiplus/nodewarden
   # 飞书机器人 Webhook 地址，换成你自己的真实地址
-  FEISHU_WEBHOOK_URL: https://open.feishu.cn/open-apis/bot/v2/hook/2e635179-37f2-40a0-ade1-c55df66febd9
+  FEISHU_WEBHOOK_URL: ${{ vars.VAR_FEISHU_WEBHOOK_URL }}
   # 飞书消息正文，可以自定义
   FEISHU_MESSAGE_TEXT: 仓库自动fork：myWarden
 
