@@ -62,7 +62,7 @@ jobs:
           # 指定要检出的分支，值来自顶部 env 里的 TARGET_SYNC_BRANCH
           ref: ${{ env.TARGET_SYNC_BRANCH }}
           # 不保留默认的认证凭据，避免后续步骤意外使用错误的 token
-          persist-credentials: false
+          persist-credentials: true
 
       # ------------------------------------------------------
       # 步骤 2：执行同步动作（核心步骤）
