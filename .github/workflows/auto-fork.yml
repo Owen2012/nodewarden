@@ -2,7 +2,9 @@
 # 工作流名称：显示在 GitHub Actions 页面上的名字
 # ============================================================
 name: 'auto-fork'
-
+# 工作流权限：指定工作流需要的权限
+permissions:
+  contents: write
 # ============================================================
 # 全局环境变量：直接在这里定义所有参数，改值只需要改这个文件
 # 在后续步骤里通过 ${{ env.变量名 }} 引用
@@ -46,7 +48,7 @@ jobs:
     # 运行环境：使用 GitHub 提供的最新版 Ubuntu 虚拟机
     runs-on: ubuntu-latest
     # 任务名称：显示在 Actions 页面
-    name: Sync latest commits from upstream repo
+    name: 同步上游仓库的最新提交并保活
 
     # ========================================================
     # 步骤列表：按顺序执行
@@ -56,7 +58,7 @@ jobs:
       # 步骤 1：检出你自己的 Fork 仓库
       # 这是官方 README 标记的 REQUIRED 步骤，必须执行
       # ------------------------------------------------------
-      - name: Checkout target repo
+      - name: 检出你自己的 Fork 仓库
         uses: actions/checkout@v3
         with:
           # 指定要检出的分支，值来自顶部 env 里的 TARGET_SYNC_BRANCH
@@ -68,7 +70,7 @@ jobs:
       # 步骤 2：执行同步动作（核心步骤）
       # 这是官方 README 标记的 REQUIRED 步骤，必须执行
       # ------------------------------------------------------
-      - name: Sync upstream changes
+      - name: 同步上游仓库的最新提交
         id: sync   # 给这个步骤一个 id，后面用 steps.sync.outputs 引用它的输出
         uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.1
         with:
@@ -84,29 +86,18 @@ jobs:
           # 测试模式：手动触发时勾选 sync_test_mode 即为 true，只检查不推送
           test_mode: ${{ inputs.sync_test_mode }}
 
-      # ------------------------------------------------------
-      # 步骤 3：根据同步结果输出提示信息
-      # 下面三个步骤只是打印日志，方便在 Actions 页面确认结果
-      # ------------------------------------------------------
-      # 如果上游有新提交（has_new_commits 为 true），打印这行
-      - name: New commits found
-        run: |
-          echo "has_new_commits=[${{ steps.sync.outputs.has_new_commits }}]"
-
-      # 如果上游没有新提交（has_new_commits 为 false），打印这行
-      - name: No new commits
-        if: steps.sync.outputs.has_new_commits == 'false'
-        run: echo "There were no new commits."
 
       # 无论结果如何，都打印 has_new_commits 的实际值，方便排查
-      - name: Show value of 'has_new_commits'
-        run: echo ${{ steps.sync.outputs.has_new_commits }}
+      - name: ‘打印 has_new_commits 的实际值’
+        run: |
+          echo "has_new_commits=[${{ steps.sync.outputs.has_new_commits }}]"
+      
 
       # ------------------------------------------------------
       # 步骤 4：如果发现新提交，发送飞书 Webhook 通知
       # 只在 has_new_commits 为 true 时执行
       # ------------------------------------------------------
-      - name: Notify Feishu webhook if new commits found
+      - name: 发送飞书 Webhook
         if: steps.sync.outputs.has_new_commits == 'true'
         run: |
           # 向飞书机器人 Webhook 发送 POST 请求
@@ -124,7 +115,7 @@ jobs:
       # 如果本次没有任何新提交，就创建一个空提交并推送，
       # 让仓库保持活动，避免 60 天无活动导致定时工作流被暂停
       # ------------------------------------------------------
-      - name: Keepalive commit
+      - name: 保活提交
         if: steps.sync.outputs.has_new_commits == 'false'
         run: |
           git config user.name "github-actions[bot]"
