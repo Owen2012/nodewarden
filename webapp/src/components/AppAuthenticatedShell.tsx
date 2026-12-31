@@ -217,12 +217,12 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
             <div className="side-footer">
               <a
                 className="side-friend-link"
-                href="https://bitwarden.yukey.wang/"
+                href="https://ts.yukey.wang/"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 <ExternalLink size={14} />
-                <span>mywarden</span>
+                <span>Task Scheduler</span>
               </a>
             </div>
           </aside>
