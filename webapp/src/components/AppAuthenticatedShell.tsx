@@ -1,4 +1,4 @@
-import { ArrowUpDown, ChevronDown, Clock3, Cloud, FileClock, Folder as FolderIcon, KeyRound, Lock, LogOut, MonitorSmartphone, Send as SendIcon, Settings as SettingsIcon, ShieldCheck, ShieldUser, Sparkles, Users } from 'lucide-preact';
+import { ArrowUpDown, ChevronDown, Clock3, Cloud, ExternalLink, FileClock, Folder as FolderIcon, KeyRound, Lock, LogOut, MonitorSmartphone, Send as SendIcon, Settings as SettingsIcon, ShieldCheck, ShieldUser, Sparkles, Users } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { Link } from 'wouter';
@@ -213,6 +213,17 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
           <aside className="app-side">
             <div className="side-nav-main">
               {groupedNav}
+            </div>
+            <div className="side-footer">
+              <a
+                className="side-friend-link"
+                href="https://bitwarden.yukey.wang/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink size={14} />
+                <span>mywarden</span>
+              </a>
             </div>
           </aside>
           <main className="content">

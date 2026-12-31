@@ -189,6 +189,10 @@
 
 .side-nav-main {
   @apply flex min-h-0 flex-1 flex-col gap-2;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .side-link {
@@ -296,6 +300,35 @@
   background: rgba(37, 99, 235, 0.10);
   border-color: rgba(37, 99, 235, 0.18);
   color: var(--primary-strong);
+}
+
+.side-footer {
+  @apply mt-auto shrink-0 pt-3;
+  border-top: 1px solid var(--line-soft);
+}
+
+.side-friend-link {
+  @apply flex items-center rounded-xl border border-transparent px-3 py-2 no-underline transition;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  line-height: var(--leading-snug);
+  color: var(--muted);
+}
+
+.side-friend-link span {
+  @apply min-w-0 flex-1 truncate;
+}
+
+.side-friend-link svg {
+  @apply shrink-0;
+}
+
+.side-friend-link:hover {
+  background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+  border-color: rgba(128, 152, 192, 0.20);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
 .nav-layout-control {

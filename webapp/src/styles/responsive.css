@@ -25,6 +25,11 @@
     @apply min-h-0;
   }
 
+  .app-side > .side-footer {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
   .vault-grid {
     grid-template-columns: 1fr;
     @apply h-auto;
