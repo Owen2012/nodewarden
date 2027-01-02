@@ -1,107 +1,118 @@
 # ============================================================
-# 工作流名称：显示在 GitHub Actions 页面上的名字
+# 方案三：只用 GITHUB_TOKEN，同步时保留 fork 自己的 .github/workflows/
+# 思路：仓库页面 → Settings → Actions → General → Workflow permissions → 选 Read and write permissions → Save。
+#   1. 照常 fetch + merge 上游
+#   2. 合并完把 .github/workflows/ 整个目录恢复成合并前的样子（不多、不少、不改）
+#   3. 再 commit + push —— 推送到远端时 workflow 目录没有任何变化，
+#      GitHub 就不会触发 "without workflows permission" 拒绝
+# 代价：上游对 workflow 文件的改动（新增/删除/修改）永远不同步过来
+# 不需要任何新 Secret、PAT 或 Deploy Key
 # ============================================================
 name: 'auto-fork'
-# 工作流权限：指定工作流需要的权限
+
 permissions:
   contents: write
-# ============================================================
-# 全局环境变量：直接在这里定义所有参数，改值只需要改这个文件
-# 在后续步骤里通过 ${{ env.变量名 }} 引用
-# ============================================================
+
 env:
   # 你 Fork 里要同步的分支名
   TARGET_SYNC_BRANCH: main
   # 上游仓库的分支名
   UPSTREAM_SYNC_BRANCH: main
-  # 上游仓库地址，格式为 owner/repo，不要带 https://github.com/ 前缀
+  # 上游仓库地址，格式为 owner/repo
   UPSTREAM_SYNC_REPO: shuaiplus/nodewarden
-  # 飞书机器人 Webhook 地址，换成你自己的真实地址
+  # 飞书机器人 Webhook 地址
   FEISHU_WEBHOOK_URL: ${{ vars.VAR_FEISHU_WEBHOOK_URL }}
-  # 飞书消息正文，可以自定义
-  FEISHU_MESSAGE_TEXT: 仓库自动fork：myWarden
+  # 飞书消息正文
+  FEISHU_MESSAGE_TEXT: 仓库自动fork：nodewarden
 
-# ============================================================
-# 触发条件：什么时候运行这个工作流
-# ============================================================
 on:
-  # 定时触发：cron 表达式
-  # '0 7 * * 1,4' 表示每周一、周四的 07:00（UTC 时间）
-  # '0 4 * * 1' 表示每周一的 北京时间12点
-  # 格式：分 时 日 月 星期
   schedule:
     - cron: '0 4 * * 1'
-
-  # 手动触发：在 Actions 页面会出现一个 "Run workflow" 按钮
   workflow_dispatch:
     inputs:
       sync_test_mode:
-        description: 'Fork Sync Test Mode'  # 显示在手动触发弹窗里的说明
-        type: boolean                       # 布尔值：勾选/不勾选
-        default: false                      # 默认不勾选（即真实同步）
+        description: 'Fork Sync Test Mode'
+        type: boolean
+        default: false
 
-# ============================================================
-# 任务定义：一个工作流可以包含一个或多个 job
-# ============================================================
 jobs:
   sync_latest_from_upstream:
-    # 运行环境：使用 GitHub 提供的最新版 Ubuntu 虚拟机
     runs-on: ubuntu-latest
-    # 任务名称：显示在 Actions 页面
-    name: 同步上游仓库的最新提交并保活
+    name: 同步上游仓库的最新提交（保留本仓库 workflows）并保活
 
-    # ========================================================
-    # 步骤列表：按顺序执行
-    # ========================================================
     steps:
-      # ------------------------------------------------------
-      # 步骤 1：检出你自己的 Fork 仓库
-      # 这是官方 README 标记的 REQUIRED 步骤，必须执行
-      # ------------------------------------------------------
       - name: 检出你自己的 Fork 仓库
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
-          # 指定要检出的分支，值来自顶部 env 里的 TARGET_SYNC_BRANCH
           ref: ${{ env.TARGET_SYNC_BRANCH }}
-          # 不保留默认的认证凭据，避免后续步骤意外使用错误的 token
-          persist-credentials: true
+          fetch-depth: 0
 
-      # ------------------------------------------------------
-      # 步骤 2：执行同步动作（核心步骤）
-      # 这是官方 README 标记的 REQUIRED 步骤，必须执行
-      # ------------------------------------------------------
-      - name: 同步上游仓库的最新提交
-        id: sync   # 给这个步骤一个 id，后面用 steps.sync.outputs 引用它的输出
-        uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.1
-        with:
-          # 你 Fork 里要更新的分支名
-          target_sync_branch: ${{ env.TARGET_SYNC_BRANCH }}
-          # 推送到你 Fork 的认证令牌
-          # 官方 README 强调：必须原样写成 ${{ secrets.GITHUB_TOKEN }}
-          target_repo_token: ${{ secrets.GITHUB_TOKEN }}
-          # 上游仓库的分支名
-          upstream_sync_branch: ${{ env.UPSTREAM_SYNC_BRANCH }}
-          # 上游仓库地址，格式为 owner/repo
-          upstream_sync_repo: ${{ env.UPSTREAM_SYNC_REPO }}
-          # 测试模式：手动触发时勾选 sync_test_mode 即为 true，只检查不推送
-          test_mode: ${{ inputs.sync_test_mode }}
-
-
-      # 无论结果如何，都打印 has_new_commits 的实际值，方便排查
-      - name: ‘打印 has_new_commits 的实际值’
+      - name: 同步上游仓库的最新提交（保留 .github/workflows）
+        id: sync
+        env:
+          UPSTREAM_BRANCH: ${{ env.UPSTREAM_SYNC_BRANCH }}
+          UPSTREAM_REPO: ${{ env.UPSTREAM_SYNC_REPO }}
+          TARGET_BRANCH: ${{ env.TARGET_SYNC_BRANCH }}
+          TEST_MODE: ${{ inputs.sync_test_mode }}
         run: |
-          echo "has_new_commits=[${{ steps.sync.outputs.has_new_commits }}]"
-      
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      # ------------------------------------------------------
-      # 步骤 4：如果发现新提交，发送飞书 Webhook 通知
-      # 只在 has_new_commits 为 true 时执行
-      # ------------------------------------------------------
+          BEFORE="$(git rev-parse HEAD)"
+
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
+          UPSTREAM_SHA="$(git rev-parse FETCH_HEAD)"
+
+          echo "本仓库同步前 HEAD: ${BEFORE}"
+          echo "上游 HEAD: ${UPSTREAM_SHA}"
+
+          if git merge-base --is-ancestor "${UPSTREAM_SHA}" HEAD; then
+            echo "has_new_commits=false" >> "$GITHUB_OUTPUT"
+            echo "上游没有新提交，无需同步。"
+            exit 0
+          fi
+
+          echo "has_new_commits=true" >> "$GITHUB_OUTPUT"
+          echo "本次新增提交："
+          git log --oneline "HEAD..${UPSTREAM_SHA}"
+
+          if [ "${TEST_MODE}" = "true" ]; then
+            echo "测试模式：只检查，不合并、不推送。"
+            exit 0
+          fi
+
+          # 合并上游（--no-ff 保证留下 merge 记录；--no-commit 先不提交）
+          # 有冲突时这里会返回非 0，先继续，下面统一检查
+          git merge --no-ff --no-commit --no-edit "${UPSTREAM_SHA}" || true
+
+          # 把 .github/workflows 整个目录恢复成合并前的样子：
+          # 上游改的、上游新增的、上游删的，统统不跟随
+          git rm -r -q --cached --ignore-unmatch .github/workflows
+          rm -rf .github/workflows
+          if git ls-tree -r --name-only "${BEFORE}" -- .github/workflows | grep -q .; then
+            git checkout "${BEFORE}" -- .github/workflows
+          fi
+
+          # 如果还有别的文件冲突，直接失败，不推半成品
+          if [ -n "$(git ls-files -u)" ]; then
+            echo "::error::上游改动与 fork 存在冲突（非 workflow 文件），需要手动处理："
+            git ls-files -u
+            exit 1
+          fi
+
+          git commit -m "Merge upstream ${UPSTREAM_REPO}@${UPSTREAM_SHA:0:7} (keep fork workflows)"
+
+          git push origin "HEAD:${TARGET_BRANCH}"
+          echo "同步完成（workflow 文件保持 fork 原样）。"
+
+      - name: 打印 has_new_commits 的实际值
+        run: echo "has_new_commits=[${{ steps.sync.outputs.has_new_commits }}]"
+
       - name: 发送飞书 Webhook
         if: steps.sync.outputs.has_new_commits == 'true'
         run: |
-          # 向飞书机器人 Webhook 发送 POST 请求
-          # -sS 静默但保留错误输出；-X POST 指定请求方法
           curl -sS -X POST "${{ env.FEISHU_WEBHOOK_URL }}" \
             -H "Content-Type: application/json" \
             -d '{
@@ -110,13 +121,9 @@ jobs:
                 "text": "${{ env.FEISHU_MESSAGE_TEXT }}"
               }
             }'
-      # ------------------------------------------------------
-      # 步骤 5：保活
-      # 如果本次没有任何新提交，就创建一个空提交并推送，
-      # 让仓库保持活动，避免 60 天无活动导致定时工作流被暂停
-      # ------------------------------------------------------
+
       - name: 保活提交
-        if: steps.sync.outputs.has_new_commits == 'false'
+        if: steps.sync.outputs.has_new_commits == 'false' && inputs.sync_test_mode != true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
